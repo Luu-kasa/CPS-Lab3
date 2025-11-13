@@ -1,0 +1,13 @@
+const int ledPin = 2; // Define D2 variable
+
+void setup() {
+  pinMode(ledPin, OUTPUT); // Define D2 as output
+}
+
+void loop() {
+  digitalWrite(ledPin, HIGH);   // Turn the LED on
+  delay(100);                   
+  
+  digitalWrite(ledPin, LOW);    // Turn the LED off
+  delay(1000);                  
+}

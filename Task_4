@@ -1,0 +1,65 @@
+#include <avr/sleep.h>     
+#include <avr/interrupt.h> 
+
+const int potPin = A0;   // We use this to keep analogRead simple
+
+ISR(INT0_vect) {        //Wake the CPU
+}
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println("System starting");
+
+ 
+  cli();      //Disable interrupts while the setup phase 
+
+ 
+  DDRC &= ~(1 << PC0);        // Set A0 an input
+  DIDR0 |= (1 << ADC0D);      // Disable digital input buffer on A0
+
+  DDRD &= ~(1 << PD2);        // Set D2 an input
+  PORTD |= (1 << PD2);        // Enable internal pull-up on D2
+
+  EICRA |= (1 << ISC01);      //Set interrupt
+  EICRA &= ~(1 << ISC00);     //Set to falling edge
+
+  EIMSK |= (1 << INT0);       // Enable the external interrupt INT0
+
+  
+  sei();    //Enable interrupts
+
+  Serial.println("Setup complete.");
+  Serial.println("Change the switch value to run the program");
+}
+
+void goToSleep() {
+
+  Serial.println("Switch is 0. Going to sleep");
+  Serial.flush();                         // Wait for Serial to finish printing
+
+  ADCSRA &= ~(1 << ADEN);                // Disable the ADC before sleeping to save significant power
+  set_sleep_mode(SLEEP_MODE_PWR_DOWN);   //Set sleep mode to power down.
+  sleep_enable();                        //Enable sleep
+  sleep_cpu();                           //Put MCU to sleep
+
+  sleep_disable();                       //Disable sleep when switch is active
+  ADCSRA |= (1 << ADEN);                 //Re-enable the ADC so we can read the potentiometer
+
+  Serial.println("Button pressed");
+}
+
+void loop() {
+
+  if ( !(PIND & (1 << PD2)) ) {           //If pin D2 is 1, execute the program.
+ 
+    int potValue = analogRead(potPin);    //Read the value from trimmer
+
+    Serial.print("Trimmer Value: ");       //Print trimmer value
+    Serial.println(potValue);
+    delay(100);                           //Add delay
+  } 
+
+  else {                                    //If pin D2 is 0, execute the sleep mode.
+    goToSleep();
+  }
+}

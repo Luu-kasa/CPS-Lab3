@@ -1,0 +1,75 @@
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/sleep.h>
+
+volatile uint8_t timer0_ticks = 0;    //Variable to count how many 4ms cycles is done
+
+void setup_timer1(void) {
+
+    cli();                    //Disable global interrupts for during the setup.
+
+    TCCR1A = 0;
+    TCCR1B = 0;
+    TCNT1 = 0;                //Reset all timers and counters on timer1
+
+    OCR1A = 15624;                            //Compared value
+    TCCR1B |= (1 << WGM12);                   //Set timer to CTC mode
+    TCCR1B |= (1 << CS12) | (1 << CS10);      //Set prescaler to 1024
+    TIMSK1 |= (1 << OCIE1A);                  //Enable the timer 1 interrupt
+
+    sei(); // Enable global interrupts
+}
+
+void setup_timer0(void) {
+    cli();                  // Disable global interrupts
+
+    TCCR0A = 0;
+    TCCR0B = 0;
+    TCNT0 = 0;               //Reset all timers and counters on timer0
+
+    TCCR0A |= (1 << WGM01);   //Set timer to CTC mode
+
+                              //OCR0A value can only be 8 bits, 256.
+                              //ticks per second is: 16Mhz / 256 = 62500
+                              //When one tick is 4ms, then: 4ms = 0.004 * 62,500 = 250
+                              //Thus compared value is 249.
+    OCR0A = 249;              //Compared value. 
+    TIMSK0 |= (1 << OCIE0A);  //Enable the timer 1 interrupt
+
+    sei(); // Enable global interrupts
+}
+
+
+void setup() {
+    DDRD |= (1 << DDD2);      //D2 as output
+
+    setup_timer1();           //Configure the 1s timer
+    setup_timer0();           //Configure the 100ms timer
+
+    set_sleep_mode(SLEEP_MODE_IDLE);    //Configure sleep mode (Idle because then the clock still runs.)
+}
+
+ISR(TIMER1_COMPA_vect) {
+                          // interrupt task for timer1. This blinks the led for 0,1s
+    PORTD |= (1 << PD2);  // Set pin D2 (INT0) on
+    timer0_ticks = 0;     // Reset the 4ms counter
+    TCNT0 = 0;            // Reset Timer 0 counter register
+    TCCR0B = (1 << CS02); // Start timer 0.
+}
+
+ISR(TIMER0_COMPA_vect) {
+
+    timer0_ticks++;            //Increment the tick counter
+
+    if (timer0_ticks >= 25) {   //check if 100ms have passed (4ms*25)
+        PORTD &= ~(1 << PD2);   //When true, trun LED off.
+        TCCR0B = 0;             //Stop timer
+    }
+}
+
+void loop() {
+    sleep_enable();       //Enable sleep mode
+
+    sleep_cpu();          //Calls the sleep mode, i.e puts MCU to idle mode
+                          //The MCU is in sleep mode as long as the interrupt happens (1s).
+}
